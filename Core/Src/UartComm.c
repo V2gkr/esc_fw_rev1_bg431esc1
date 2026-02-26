@@ -106,6 +106,7 @@ void UartCommService(void){
 	case type_read_data:
 		if(requestedRegGroup[pFrame->addr_high-1]->val==NULL)
 			return;
+		pTxFrame->sof=0xAA;
 		pTxFrame->addr_low=pFrame->addr_low;
 		pTxFrame->addr_high=pFrame->addr_high;
 		switch(requestedRegGroup[pFrame->addr_high-1]->val_type){
@@ -123,6 +124,7 @@ void UartCommService(void){
 			pTxFrame->payload[0]=*(uint8_t*)(requestedRegGroup[pFrame->addr_high-1]->val);
 			break;
 		}
+		pTxFrame->crc=CalculateCRC(UartTxBuf);
 		HAL_UART_Transmit_DMA(&huart2,UartTxBuf, sizeof(UartTxBuf));
 		//pFrame->payload[0]=*requestedRegGroup[pFrame->addr_high]->val;
 		break;
@@ -137,9 +139,9 @@ void UartCommService(void){
 uint8_t CalculateCRC(uint8_t * buf){
   uint8_t crc = 0;
   size_t i, j;
-  for (i = 0; i < 2; i++) {
+  for (i = 0; i < sizeof(UartCommFrameStruct)-1; i++) {
       crc ^= buf[i];
-      for (j = 0; j < sizeof(UartCommFrameStruct); j++) {
+      for (j = 0; j < 8; j++) {
           if ((crc & 0x80) != 0)
               crc = (uint8_t)((crc << 1) ^ 0x07);
           else
