@@ -25,6 +25,7 @@
 #include "MotorConfig.h"
 #include <stdio.h>
 #include "UartComm.h"
+#include "PI_regulator.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -56,6 +57,7 @@ OPAMP_HandleTypeDef hopamp3;
 
 TIM_HandleTypeDef htim1;
 TIM_HandleTypeDef htim4;
+TIM_HandleTypeDef htim6;
 
 UART_HandleTypeDef huart2;
 DMA_HandleTypeDef hdma_usart2_tx;
@@ -78,17 +80,28 @@ static void MX_FDCAN1_Init(void);
 static void MX_OPAMP1_Init(void);
 static void MX_OPAMP2_Init(void);
 static void MX_OPAMP3_Init(void);
+static void MX_TIM6_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+float moving_average_speed_sum=0;
+uint16_t mov_average_count=0;
 void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size){
   UartCommCallback(Size);
 }
 
-
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim){
+  if(htim->Instance == TIM6){
+    if(mov_average_count)
+      MotorControlParameters.RPM_measured=moving_average_speed_sum/mov_average_count;
+    mov_average_count=0;
+    moving_average_speed_sum=0;
+    SpeedReg.output=PI_regulator(&SpeedReg,MotorControlParameters.RPM_reference);
+  }
+}
 
 
 void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim) {
@@ -97,19 +110,26 @@ void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim) {
       MotorCalculateRotationSpeed(TIM4->CCR1);
       MotorGetActualHallState();
       MotorCalculateNewHallState();
+      moving_average_speed_sum+=MotorControlParameters.RPM_measured;
+      mov_average_count++;
     }
   }
 }
 
 void HAL_TIM_OC_DelayElapsedCallback(TIM_HandleTypeDef *htim) {
   if(htim->Instance == TIM1) {
-	CallbackUpdateTimerPulse();
-	MotorEstimateDcCurrentFromPhaseShunt();
+    float foutput=PI_regulator(&CurrentReg,SpeedReg.output);
+    uint16_t output=foutput*9999;
+    if(output>9999)
+      output=9999;
+
+    CallbackUpdateTimerPulse();
+	  MotorEstimateDcCurrentFromPhaseShunt();
     MotorGetActualHallState();
     MotorCalculateNewHallState();
     //MotorGetNextStep();
     MotorLoadNewStep();
-
+    //MotorUpdateTimePulse(output);
   }
 }
 /* USER CODE END 0 */
@@ -153,6 +173,7 @@ int main(void)
   MX_OPAMP1_Init();
   MX_OPAMP2_Init();
   MX_OPAMP3_Init();
+  MX_TIM6_Init();
   /* USER CODE BEGIN 2 */
   UartCommInit();
   MotorControlInit();
@@ -161,7 +182,8 @@ int main(void)
   MotorGetActualHallState();
   MotorCalculateNewHallState();
   MotorLoadNewStep();
-  MotorTurnOn();
+  PI_regulators_Init(&MotorControlParameters.RPM_measured,&MotorControlParameters.Current_Measured);
+  //MotorTurnOn();
 
   //MotorTurnOn();
 
@@ -633,6 +655,44 @@ static void MX_TIM4_Init(void)
   /* USER CODE BEGIN TIM4_Init 2 */
 
   /* USER CODE END TIM4_Init 2 */
+
+}
+
+/**
+  * @brief TIM6 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_TIM6_Init(void)
+{
+
+  /* USER CODE BEGIN TIM6_Init 0 */
+
+  /* USER CODE END TIM6_Init 0 */
+
+  TIM_MasterConfigTypeDef sMasterConfig = {0};
+
+  /* USER CODE BEGIN TIM6_Init 1 */
+
+  /* USER CODE END TIM6_Init 1 */
+  htim6.Instance = TIM6;
+  htim6.Init.Prescaler = 15999;
+  htim6.Init.CounterMode = TIM_COUNTERMODE_UP;
+  htim6.Init.Period = 9999;
+  htim6.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
+  if (HAL_TIM_Base_Init(&htim6) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sMasterConfig.MasterOutputTrigger = TIM_TRGO_RESET;
+  sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
+  if (HAL_TIMEx_MasterConfigSynchronization(&htim6, &sMasterConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN TIM6_Init 2 */
+
+  /* USER CODE END TIM6_Init 2 */
 
 }
 

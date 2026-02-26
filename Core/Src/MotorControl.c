@@ -149,8 +149,8 @@ void MotorLoadNewStep(void){
 
 void MotorTurnOn(void){
   //DRV8320_SetEnable();
-  //HAL_TIM_Base_Start_IT(&htim6);
-  //HAL_ADC_Start_DMA(&hadc2,(uint32_t*)&AdcDmaData,1);
+  HAL_TIM_Base_Start_IT(&htim6);
+  speed_counter=0;
 	if(MotorControlParameters.actualMotorState==MOTOR_NOT_ACTIVE){
 		MotorControlParameters.actualMotorState=MOTOR_SOFT_START;
 		soft_start_counter=0;
@@ -168,13 +168,13 @@ void MotorTurnOn(void){
 		TIM1->CR2 |= (uint16_t) TIM_CR2_CCPC;
 		__HAL_TIM_ENABLE_IT(&htim1, TIM_IT_CC4);
 		__HAL_TIM_MOE_ENABLE(&htim1);
+
 	}
 }
 
 void MotorTurnOff(void){
   //DRV8320_ResetEnable();
-  //HAL_TIM_Base_Stop_IT(&htim6);
-  //HAL_ADC_Stop_DMA(&hadc2);
+  HAL_TIM_Base_Stop_IT(&htim6);
   __HAL_TIM_MOE_DISABLE_UNCONDITIONALLY(&htim1);
 }
 
