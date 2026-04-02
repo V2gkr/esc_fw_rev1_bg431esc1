@@ -7,7 +7,7 @@
 
 #include "PI_regulator.h"
 
-#define current_out_margin 1; //granicy wyjscia regulatora prądu
+#define current_out_margin 0.3; //granicy wyjscia regulatora prądu
 #define speed_out_margin 1.5; //granicy wyjscia regulatora prędkości
 #define sample_time 1/1000; //jedyna +- normalna możliwość importu parametru który nie jest częścią struktur a musi być użyty w funkcji
 
@@ -16,7 +16,11 @@ float speed_out = 0; //wyjście regulatora prędkości
 float current_out = 0; //wyjście regulatora prądu
 
 
+#define CURRENT_REG_KI  0.002
+#define CURRENT_REG_KP  10
 
+#define SPEED_REG_KI    0.005
+#define SPEED_REG_KP    0.01
 PI_regulator_struct CurrentReg = { 0 };
 PI_regulator_struct SpeedReg = { 0 }; //deklaracja zerowych struktur
 
@@ -28,7 +32,7 @@ float PI_regulator(PI_regulator_struct *Reg_typedef, float reference) {
     Reg_typedef->integrator.Int_pres += Reg_typedef->integrator.Int_prev;
   } //w przypadku blokowania całki - blokowane są dalsze obliczenia
 
-  Reg_typedef->integrator.Int_prev = input_ki * sample_time; //aktualizacja wejścia całki
+  Reg_typedef->integrator.Int_prev = input_ki / Reg_typedef->sample_freq; //aktualizacja wejścia całki
   Reg_typedef->integrator.Int_out = Reg_typedef->integrator.Int_pres/ Reg_typedef->T; //obliczenia całki
 
   Reg_typedef->output = input_ki + Reg_typedef->integrator.Int_out; //wyjście regulatora
@@ -56,8 +60,8 @@ void PI_regulators_Init(float * input_speed,float* input_current){
   //speed_ref=(double*)&InputSignal(0,2);//ParamRealData(5,0);
 
   //regulator prądu
-  CurrentReg.k=0.1;
-  CurrentReg.T=0.1/600;
+  CurrentReg.k=CURRENT_REG_KI;
+  CurrentReg.T=CURRENT_REG_KI/CURRENT_REG_KP;
   CurrentReg.low_lim=-current_out_margin;
   CurrentReg.high_lim=current_out_margin;
   CurrentReg.input_signal=input_current;
@@ -68,16 +72,16 @@ void PI_regulators_Init(float * input_speed,float* input_current){
   CurrentReg.sample_freq=20000;
 
   //regulator prędkości
-  SpeedReg.k=0.2;
-  SpeedReg.T=0.1/500;
-  SpeedReg.low_lim=-10;
-  SpeedReg.high_lim=10;
+  SpeedReg.k=SPEED_REG_KI;
+  SpeedReg.T=SPEED_REG_KI/SPEED_REG_KP;
+  SpeedReg.low_lim=-4;
+  SpeedReg.high_lim=4;
   SpeedReg.input_signal=input_speed;
   //konfiguracja calkującej części regulatora
   SpeedReg.integrator.Int_prev=0;
   SpeedReg.integrator.Int_pres=0;
   SpeedReg.integrator.Int_block=0;
-  SpeedReg.sample_freq=1;
+  SpeedReg.sample_freq=100;
 //  speed_out=PI_regulator(&SpeedReg,*speed_ref);
 //  current_out=PI_regulator(&CurrentReg,speed_out);
 }

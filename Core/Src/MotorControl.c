@@ -193,7 +193,7 @@ float MotorCalculateNewRPM(uint16_t new_value){
 void MotorCalculateRotationSpeed(uint32_t time){
   /* time is ccr1 register which is in a units of prescaler*/
   float ftime=(float)time/HALL_CLOCK;
-  MotorControlParameters.RPM_measured=(float)60/(MOTOR_POLE_PAIR*ftime);
+  MotorControlParameters.RPM_measured=(float)(60/(MOTOR_POLE_PAIR*ftime))/1000;
 
 }
 

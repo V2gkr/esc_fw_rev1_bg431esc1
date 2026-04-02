@@ -21,6 +21,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include <math.h>
 #include "MotorControl.h"
 #include "MotorConfig.h"
 #include <stdio.h>
@@ -115,21 +116,25 @@ void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim) {
     }
   }
 }
-
+uint16_t output;
+float foutput;
 void HAL_TIM_OC_DelayElapsedCallback(TIM_HandleTypeDef *htim) {
   if(htim->Instance == TIM1) {
-    float foutput=PI_regulator(&CurrentReg,SpeedReg.output);
-    uint16_t output=foutput*9999;
-    if(output>9999)
-      output=9999;
-
+    foutput=PI_regulator(&CurrentReg,SpeedReg.output);
+    foutput=fabs(foutput);
+    if(foutput>1)
+      foutput=1;
+    output=(foutput)*9999;//abs
+//    if(output>9999)
+//      output=9999;
+    MotorUpdateTimePulse(output);
     CallbackUpdateTimerPulse();
 	  MotorEstimateDcCurrentFromPhaseShunt();
     MotorGetActualHallState();
     MotorCalculateNewHallState();
     //MotorGetNextStep();
     MotorLoadNewStep();
-    //MotorUpdateTimePulse(output);
+
   }
 }
 /* USER CODE END 0 */
@@ -676,7 +681,7 @@ static void MX_TIM6_Init(void)
 
   /* USER CODE END TIM6_Init 1 */
   htim6.Instance = TIM6;
-  htim6.Init.Prescaler = 15999;
+  htim6.Init.Prescaler = 159;
   htim6.Init.CounterMode = TIM_COUNTERMODE_UP;
   htim6.Init.Period = 9999;
   htim6.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
